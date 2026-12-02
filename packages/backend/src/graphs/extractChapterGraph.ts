@@ -7,12 +7,14 @@ import {
   buildTranscriptionSystemPrompt,
 } from '../llm/prompts/extraction.prompt.js';
 import { extractJson } from '../llm/parseJson.js';
+import { logLlmUsage } from '../llm/usageLog.js';
 import { resolveVisionImageUrl } from '../s3/presign.js';
 import { ExtractState, type ExtractStateType } from './state.js';
 
 const MAX_EXTRACTION_ATTEMPTS = 2; // one initial attempt + one self-repair retry
 
 async function fetchImageNode(state: ExtractStateType): Promise<Partial<ExtractStateType>> {
+  if (state.imageUrl) return {}; // already supplied (benchmark script passes a local data URL)
   const imageUrl = await resolveVisionImageUrl(state.imageS3Key);
   return { imageUrl };
 }
@@ -35,15 +37,17 @@ async function transcribeNode(state: ExtractStateType): Promise<Partial<ExtractS
   }
 
   const response = await model.invoke(messages);
+  const usage = [logLlmUsage('transcribe', attempt, response)];
   const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
 
   try {
     const transcript = pageTranscriptSchema.parse(extractJson(rawText));
-    return { transcript, extractionAttempts: attempt };
+    return { transcript, extractionAttempts: attempt, usage };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
       extractionAttempts: attempt,
+      usage,
       warnings: [`extraction attempt ${attempt} failed schema validation: ${message}`],
     };
   }

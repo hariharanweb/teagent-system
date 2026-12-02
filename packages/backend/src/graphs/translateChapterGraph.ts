@@ -9,6 +9,7 @@ import {
   buildTranslationUserPrompt,
   type SentenceSection,
 } from '../llm/prompts/translation.prompt.js';
+import { logLlmUsage } from '../llm/usageLog.js';
 import { buildGlossarySystemPrompt, buildGlossaryUserPrompt } from '../llm/prompts/glossary.prompt.js';
 import { extractJson } from '../llm/parseJson.js';
 import { splitSentences } from '../lib/sentences.js';
@@ -75,6 +76,7 @@ async function translateNode(state: TranslateStateType): Promise<Partial<Transla
   if (state.lastProblem) messages.push(new SystemMessage(buildTranslationRepairPrompt(state.lastProblem)));
 
   const response = await model.invoke(messages);
+  const usage = [logLlmUsage('translate', attempt, response)];
   const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
 
   let output: TranslatedSections;
@@ -82,15 +84,16 @@ async function translateNode(state: TranslateStateType): Promise<Partial<Transla
     output = translatedSectionsSchema.parse(extractJson(rawText));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { translationAttempts: attempt, lastProblem: `Invalid JSON shape: ${message}` };
+    return { translationAttempts: attempt, usage, lastProblem: `Invalid JSON shape: ${message}` };
   }
 
   const misaligned = findMisalignment(input, output);
-  if (misaligned && attempt < MAX_TRANSLATION_ATTEMPTS) return { translationAttempts: attempt, lastProblem: misaligned };
+  if (misaligned && attempt < MAX_TRANSLATION_ATTEMPTS) return { translationAttempts: attempt, usage, lastProblem: misaligned };
 
   const translationLines = assembleLines(state.transcript, input, output, state.language);
   return {
     translationAttempts: attempt,
+    usage,
     translationLines,
     lastProblem: null,
     // Out of retries: every original sentence is still shown, but some meanings may be off by a line.
@@ -121,9 +124,10 @@ async function glossaryNode(state: TranslateStateType): Promise<Partial<Translat
 
   try {
     const response = await model.invoke(messages);
+    const usage = [logLlmUsage('glossary', 1, response)];
     const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
     const glossary = glossarySchema.parse(extractJson(rawText));
-    return { glossary };
+    return { glossary, usage };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { warnings: [`glossary generation failed, returning empty glossary: ${message}`] };
