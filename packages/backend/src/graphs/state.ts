@@ -1,4 +1,5 @@
 import { Annotation } from '@langchain/langgraph';
+import type { LlmUsage } from '../llm/usageLog.js';
 import type { ChatMessage, GlossaryEntry, LanguageCode, AnyTranslationLine, PageTranscript } from '@teagent/shared';
 
 export const ExtractState = Annotation.Root({
@@ -8,6 +9,7 @@ export const ExtractState = Annotation.Root({
   transcript: Annotation<PageTranscript>({ reducer: (_, b) => b, default: () => [] }),
   extractionAttempts: Annotation<number>({ reducer: (_, b) => b, default: () => 0 }),
   warnings: Annotation<string[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
+  usage: Annotation<LlmUsage[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
 });
 export type ExtractStateType = typeof ExtractState.State;
 
@@ -20,6 +22,7 @@ export const TranslateState = Annotation.Root({
   /** Why the last attempt was rejected — fed back to the model as a repair prompt. */
   lastProblem: Annotation<string | null>({ reducer: (_, b) => b, default: () => null }),
   warnings: Annotation<string[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
+  usage: Annotation<LlmUsage[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
 });
 export type TranslateStateType = typeof TranslateState.State;
 
