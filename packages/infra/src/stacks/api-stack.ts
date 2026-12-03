@@ -270,7 +270,8 @@ export class ApiStack extends Stack {
     // (withFunctionUrlAuth); the daily usage caps still bound OpenAI spend. The matching HTTP
     // API routes above stay for one release so already-open browser tabs keep working. ---
     const functionUrlCors: lambda.FunctionUrlCorsOptions = {
-      allowedOrigins: [frontendOrigin, 'http://localhost:5173'],
+      // Lambda rejects '*' combined with any other origin (API Gateway and S3 allow it).
+      allowedOrigins: frontendOrigin === '*' ? ['*'] : [frontendOrigin, 'http://localhost:5173'],
       allowedMethods: [lambda.HttpMethod.POST],
       allowedHeaders: ['Content-Type', 'Authorization'],
     };
