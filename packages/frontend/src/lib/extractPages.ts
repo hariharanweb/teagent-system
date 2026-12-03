@@ -56,7 +56,6 @@ export async function extractPagesFromFiles(
       pages.push({
         pageId: crypto.randomUUID(),
         translation: result.translation,
-        glossary: result.glossary,
         warnings: [...extracted.warnings, ...result.warnings],
         createdAt: result.createdAt,
       });

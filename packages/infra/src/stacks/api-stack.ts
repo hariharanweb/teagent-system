@@ -203,6 +203,27 @@ export class ApiStack extends Stack {
       }),
     );
 
+    // Glossary is generated on demand (Glossary tab), one request per page; a few seconds with the
+    // cheap text model, so it stays behind API Gateway.
+    const glossaryFn = new LambdaNodeFn(this, 'GlossaryFn', {
+      entry: backendHandlerEntry('handlers/chapters/glossary.ts'),
+      environment: {
+        ...commonEnv,
+        PROFILES_TABLE_NAME: profilesTable.tableName,
+        // One glossary per extracted page, so it shares the extract cap.
+        DAILY_GLOSSARY_CAP: String(envConfig.dailyExtractCap),
+      },
+      memoryMb: 512,
+      timeoutSeconds: 28,
+    });
+    profilesTable.grantReadWriteData(glossaryFn); // usage counter only
+    glossaryFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [ssmParamArn('openai-api-key')],
+      }),
+    );
+
     // --- HTTP API + routes ---
     this.httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
       corsPreflight: {
@@ -256,6 +277,12 @@ export class ApiStack extends Stack {
       path: '/chapters/lesson-plan',
       methods: [apigwv2.HttpMethod.POST],
       integration: new HttpLambdaIntegration('LessonPlanIntegration', lessonPlanFn),
+      authorizer,
+    });
+    this.httpApi.addRoutes({
+      path: '/chapters/glossary',
+      methods: [apigwv2.HttpMethod.POST],
+      integration: new HttpLambdaIntegration('GlossaryIntegration', glossaryFn),
       authorizer,
     });
     this.httpApi.addRoutes({

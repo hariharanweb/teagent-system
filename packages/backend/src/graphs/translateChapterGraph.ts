@@ -1,8 +1,8 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
-import { glossarySchema, type AnyTranslationLine, type LanguageCode, type PageTranscript } from '@teagent/shared';
-import { getTextModel, getTranslationModel } from '../llm/openaiClients.js';
+import type { AnyTranslationLine, LanguageCode, PageTranscript } from '@teagent/shared';
+import { getTranslationModel } from '../llm/openaiClients.js';
 import {
   buildTranslationRepairPrompt,
   buildTranslationSystemPrompt,
@@ -10,7 +10,6 @@ import {
   type SentenceSection,
 } from '../llm/prompts/translation.prompt.js';
 import { logLlmUsage } from '../llm/usageLog.js';
-import { buildGlossarySystemPrompt, buildGlossaryUserPrompt } from '../llm/prompts/glossary.prompt.js';
 import { extractJson } from '../llm/parseJson.js';
 import { splitSentences } from '../lib/sentences.js';
 import { TranslateState, type TranslateStateType } from './state.js';
@@ -84,7 +83,14 @@ async function translateNode(state: TranslateStateType): Promise<Partial<Transla
     output = translatedSectionsSchema.parse(extractJson(rawText));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { translationAttempts: attempt, usage, lastProblem: `Invalid JSON shape: ${message}` };
+    const lastProblem = `Invalid JSON shape: ${message}`;
+    const outOfAttempts = attempt >= MAX_TRANSLATION_ATTEMPTS;
+    return {
+      translationAttempts: attempt,
+      usage,
+      lastProblem,
+      warnings: outOfAttempts ? [`translation failed after ${attempt} attempts: ${lastProblem}`] : [],
+    };
   }
 
   const misaligned = findMisalignment(input, output);
@@ -101,47 +107,18 @@ async function translateNode(state: TranslateStateType): Promise<Partial<Transla
   };
 }
 
-function shouldRetryTranslation(state: TranslateStateType): 'translateNode' | 'glossaryNode' {
-  if (state.translationLines.length > 0) return 'glossaryNode';
-  return state.translationAttempts < MAX_TRANSLATION_ATTEMPTS ? 'translateNode' : 'glossaryNode';
+function shouldRetryTranslation(state: TranslateStateType): 'translateNode' | typeof END {
+  if (state.translationLines.length > 0) return END;
+  return state.translationAttempts < MAX_TRANSLATION_ATTEMPTS ? 'translateNode' : END;
 }
 
-async function glossaryNode(state: TranslateStateType): Promise<Partial<TranslateStateType>> {
-  if (state.translationLines.length === 0) {
-    return {
-      warnings: [
-        `translation failed after ${state.translationAttempts} attempts: ${state.lastProblem ?? 'unknown error'}`,
-        'skipped glossary generation: no translation lines were produced',
-      ],
-    };
-  }
-
-  const model = await getTextModel();
-  const messages = [
-    new SystemMessage(buildGlossarySystemPrompt(state.language)),
-    new HumanMessage(buildGlossaryUserPrompt(state.translationLines)),
-  ];
-
-  try {
-    const response = await model.invoke(messages);
-    const usage = [logLlmUsage('glossary', 1, response)];
-    const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
-    const glossary = glossarySchema.parse(extractJson(rawText));
-    return { glossary, usage };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { warnings: [`glossary generation failed, returning empty glossary: ${message}`] };
-  }
-}
-
+// No glossary step: it's generated on demand when the Glossary tab opens (handlers/chapters/glossary.ts).
 const graph = new StateGraph(TranslateState)
   .addNode('translateNode', translateNode)
-  .addNode('glossaryNode', glossaryNode)
   .addEdge(START, 'translateNode')
   .addConditionalEdges('translateNode', shouldRetryTranslation, {
     translateNode: 'translateNode',
-    glossaryNode: 'glossaryNode',
-  })
-  .addEdge('glossaryNode', END);
+    [END]: END,
+  });
 
 export const translateChapterGraph = graph.compile();

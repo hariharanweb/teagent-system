@@ -1,6 +1,9 @@
-import { useState } from 'react';
-import type { GlossaryEntry, LanguageCode } from '@teagent/shared';
+import { useEffect, useRef, useState } from 'react';
+import { flattenChapterGlossary, pagesNeedingGlossary, type GlossaryEntry, type LanguageCode } from '@teagent/shared';
 import { GlossaryCard } from '../components/GlossaryCard';
+import { fetchGlossary } from '../api/glossaryApi';
+import { ApiError } from '../api/client';
+import { useChapterStore } from '../state/chapterStore';
 
 interface Props {
   entries: GlossaryEntry[];
@@ -48,4 +51,59 @@ export function Glossary({ entries, language }: Props) {
       ))}
     </div>
   );
+}
+
+/**
+ * The Glossary tab. Glossaries aren't made during extraction; the first time this tab opens, it
+ * requests one per page that doesn't have one yet and stores it in the chapter, so it's saved
+ * with the chapter file and never requested again for that page.
+ */
+export function GlossaryTab() {
+  const chapter = useChapterStore((s) => s.chapter);
+  const setPageGlossary = useChapterStore((s) => s.setPageGlossary);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const inFlight = useRef(false);
+
+  const missing = chapter ? pagesNeedingGlossary(chapter) : [];
+  const missingKey = missing.map((page) => page.pageId).join(',');
+
+  useEffect(() => {
+    if (!chapter || missing.length === 0 || inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
+    void Promise.allSettled(
+      missing.map((page) =>
+        fetchGlossary({ language: chapter.language, translation: page.translation }).then((res) =>
+          setPageGlossary(page.pageId, res.glossary),
+        ),
+      ),
+    ).then((results) => {
+      inFlight.current = false;
+      const failure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (failure) {
+        setError(failure.reason instanceof ApiError ? failure.reason.message : 'Could not find the tricky words right now.');
+      }
+    });
+    // Re-run only when the set of pages without a glossary changes, or on Retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missingKey, retryCount]);
+
+  if (!chapter) return null;
+
+  if (error) {
+    return (
+      <div>
+        <p style={{ color: 'var(--color-danger)' }}>{error}</p>
+        <button type="button" className="button-primary no-print" onClick={() => setRetryCount((n) => n + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (missing.length > 0) {
+    return <p style={{ color: 'var(--color-text-muted)' }}>Finding the tricky words…</p>;
+  }
+
+  return <Glossary entries={flattenChapterGlossary(chapter)} language={chapter.language} />;
 }

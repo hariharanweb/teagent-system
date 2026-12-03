@@ -11,6 +11,7 @@ import { handler as presignHandler } from './handlers/uploads/presign.js';
 import { handler as extractHandler } from './handlers/chapters/extract.js';
 import { handler as translateHandler } from './handlers/chapters/translate.js';
 import { handler as lessonPlanHandler } from './handlers/chapters/lessonPlan.js';
+import { handler as glossaryHandler } from './handlers/chapters/glossary.js';
 import { handler as narrateHandler } from './handlers/chapters/narrate.js';
 import { handler as chatAskHandler } from './handlers/chat/ask.js';
 
@@ -74,6 +75,7 @@ mount('post', '/uploads/presign', presignHandler, true);
 mount('post', '/chapters/extract', extractHandler, false); // Function URL in prod: checks the JWT itself
 mount('post', '/chapters/translate', translateHandler, false); // Function URL in prod: checks the JWT itself
 mount('post', '/chapters/lesson-plan', lessonPlanHandler, true);
+mount('post', '/chapters/glossary', glossaryHandler, true);
 mount('post', '/chapters/narrate', narrateHandler, false); // Function URL in prod: checks the JWT itself
 mount('post', '/chat/ask', chatAskHandler, true);
 

@@ -8,7 +8,7 @@ import { incrementAndCheckDailyUsage } from '../../db/profilesRepo.js';
 
 const DAILY_TRANSLATE_CAP = Number(process.env.DAILY_TRANSLATE_CAP ?? 20);
 
-/** Step 2: transcript → translation lines + glossary. Never alters the transcript's text. */
+/** Step 2: transcript → translation lines. Never alters the transcript's text. The glossary is on demand. */
 async function translateHandler(event: AuthenticatedEvent) {
   const { profileId } = getAuthContext(event);
   const parsed = translateRequestSchema.safeParse(JSON.parse(event.body ?? '{}'));
@@ -32,7 +32,6 @@ async function translateHandler(event: AuthenticatedEvent) {
   const response: TranslateResponse = {
     language,
     translation,
-    glossary: result.glossary,
     warnings,
     createdAt: new Date().toISOString(),
   };

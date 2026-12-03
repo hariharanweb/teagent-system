@@ -67,7 +67,7 @@ describe('translateChapterGraph', () => {
       ['Narration', 'ಅದು ಮಾವಿನ ಹಣ್ಣಿನ ಕಾಲ.', 'It was mango season.'],
     ]);
     expect(result.warnings).toHaveLength(0);
-    expect(textInvokeMock).toHaveBeenCalledTimes(1);
+    expect(textInvokeMock).not.toHaveBeenCalled(); // the glossary is on demand now, not part of translate
   });
 
   it('retries with the misalignment described when a line is dropped', async () => {
@@ -98,13 +98,12 @@ describe('translateChapterGraph', () => {
     expect(result.warnings).toEqual(['Some meanings may not line up with their sentence — compare with the book.']);
   });
 
-  it('reports a failure and skips the glossary when the output is never valid JSON', async () => {
+  it('reports a failure when the output is never valid JSON', async () => {
     translationInvokeMock.mockResolvedValue({ content: 'nope' });
 
     const result = await translateChapterGraph.invoke({ language: 'kan', transcript });
 
     expect(result.translationLines).toHaveLength(0);
     expect(result.warnings.some((w) => w.startsWith('translation failed after 2 attempts'))).toBe(true);
-    expect(textInvokeMock).not.toHaveBeenCalled();
   });
 });

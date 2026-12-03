@@ -95,7 +95,7 @@ export async function touchLastLogin(familyId: string, profileId: string): Promi
   );
 }
 
-export type UsageFeature = 'extract' | 'translate' | 'chat' | 'lessonPlan' | 'narration';
+export type UsageFeature = 'extract' | 'translate' | 'glossary' | 'chat' | 'lessonPlan' | 'narration';
 
 /**
  * Per-profile, per-feature daily usage counter (extract/chat/lessonPlan each have their own

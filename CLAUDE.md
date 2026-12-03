@@ -94,7 +94,11 @@ translating in one vision call made the model "correct" rare words (Kannada ವ�
 - `translateChapterGraph` (`/chapters/translate`) — `splitSentences` splits the transcript into
   sentences **in code**; the text model returns only meanings, one per sentence, and the original
   text is attached from the transcript, so it can never be altered. Misalignment triggers one repair
-  retry, then degrades to a warning → glossary. Failures append to `warnings[]` rather than throw.
+  retry, then degrades to a warning. Failures append to `warnings[]` rather than throw.
+- Glossary (`/chapters/glossary`, `llm/glossary.ts`) is **on demand**, like the lesson plan: the
+  Glossary tab requests one per page that lacks one and stores it on the page. `ChapterPage.glossary`
+  is therefore optional (undefined = not generated yet); use `flattenChapterGlossary` /
+  `pagesNeedingGlossary` rather than reading it directly.
 - `chatGraph` — an LLM scope classifier gates the answer node; `on_topic` answers, anything else
   gets a canned decline. The classifier **fails closed**: unparseable classifier output is treated
   as `off_topic`. Keep this property when editing.
