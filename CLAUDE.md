@@ -99,7 +99,7 @@ translating in one vision call made the model "correct" rare words (Kannada à²µà
   gets a canned decline. The classifier **fails closed**: unparseable classifier output is treated
   as `off_topic`. Keep this property when editing.
 
-Model selection lives in `llm/openaiClients.ts`: vision `gpt-6-sol` at medium reasoning effort for
+Model selection lives in `llm/openaiClients.ts`: vision `gpt-6.1-terra` at medium reasoning effort for
 transcription (gpt-4.1/4o loop or invent text on Kannada; reasoning models reject `temperature`),
 `gpt-4.1` for translation, the cheaper text model for glossary/chat/lesson plan, all env-overridable. Prompts are builder functions in `llm/prompts/*.prompt.ts`;
 model output goes through `extractJson` (strips ``` fences) then a zod parse.
