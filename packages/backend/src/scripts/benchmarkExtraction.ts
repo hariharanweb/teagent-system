@@ -5,10 +5,12 @@
  *   OPENAI_API_KEY=… npm run benchmark -w @teagent/backend -- <image.jpg> [kan|hin] [out.json]
  *   OPENAI_VISION_REASONING_EFFORT=low npm run benchmark …
  *   OPENAI_VISION_MODEL=… OPENAI_TRANSLATION_MODEL=… npm run benchmark …
+ *
+ * Pass a previous result .json instead of an image to reuse its transcript and only re-translate.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { isLanguageCode } from '@teagent/shared';
+import { isLanguageCode, type PageTranscript } from '@teagent/shared';
 import { extractChapterGraph } from '../graphs/extractChapterGraph.js';
 import { translateChapterGraph } from '../graphs/translateChapterGraph.js';
 import type { LlmUsage } from '../llm/usageLog.js';
@@ -19,17 +21,25 @@ async function main() {
     throw new Error('usage: benchmark <image.jpg|png> [kan|hin] [out.json]');
   }
 
-  const mime = extname(imagePath).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg';
-  const imageUrl = `data:${mime};base64,${(await readFile(imagePath)).toString('base64')}`;
+  const ext = extname(imagePath).toLowerCase();
   const config = {
-    vision: process.env.OPENAI_VISION_MODEL ?? 'gpt-6-sol (default)',
+    vision: process.env.OPENAI_VISION_MODEL ?? 'gpt-6.1-terra (default)',
     visionEffort: process.env.OPENAI_VISION_REASONING_EFFORT ?? 'medium (default)',
     translation: process.env.OPENAI_TRANSLATION_MODEL ?? 'gpt-4.1 (default)',
+    translationEffort: process.env.OPENAI_TRANSLATION_REASONING_EFFORT ?? 'none (default)',
     text: process.env.OPENAI_TEXT_MODEL ?? 'gpt-4o-mini (default)',
   };
 
   let start = Date.now();
-  const extracted = await extractChapterGraph.invoke({ imageS3Key: 'local', imageUrl, language });
+  const extracted =
+    ext === '.json'
+      ? {
+          transcript: (JSON.parse(await readFile(imagePath, 'utf8')) as { extracted: PageTranscript }).extracted,
+          extractionAttempts: 0,
+          usage: [] as LlmUsage[],
+          warnings: [] as string[],
+        }
+      : await extractChapterGraph.invoke({ imageS3Key: 'local', imageUrl: await toDataUrl(imagePath, ext), language });
   const transcribeMs = Date.now() - start;
 
   start = Date.now();
@@ -52,6 +62,11 @@ async function main() {
   console.table(usage);
   await writeFile(outPath, JSON.stringify({ summary, usage, extracted: extracted.transcript, translated }, null, 2));
   console.log(`Full result written to ${outPath}`);
+}
+
+async function toDataUrl(path: string, ext: string): Promise<string> {
+  const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
+  return `data:${mime};base64,${(await readFile(path)).toString('base64')}`;
 }
 
 main().catch((err) => {
