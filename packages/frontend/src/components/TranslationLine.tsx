@@ -34,7 +34,7 @@ export const TranslationLine = memo(function TranslationLine({
   }, [isActiveLine]);
 
   return (
-    <div ref={cardRef} className="card" style={{ marginBottom: '0.75rem' }}>
+    <div ref={cardRef} className="card translation-line" style={{ marginBottom: '0.75rem' }}>
       <p style={{ margin: '0 0 0.5rem 0', color: 'var(--color-text-muted)', fontSize: '0.95rem' }}>
         {line.wordByWordMeaning}
       </p>

@@ -108,9 +108,16 @@ h3 {
     margin: 1.5cm;
   }
 
+  /* Text sizes are rem-based (relative to <html>, not <body>), so shrinking the root is what
+     makes the printed text ~10% smaller. */
+  html {
+    font-size: 90%;
+  }
+
   body {
     background: #fff;
-    font-size: 11pt;
+    font-size: 10pt;
+    line-height: 1.35; /* tighter than screen's 1.5, still clear of Kannada/Hindi stacked glyphs */
   }
 
   /* The viewer is a narrow, phone-shaped column with room reserved for the floating chat
@@ -128,8 +135,17 @@ h3 {
     border: 0;
     border-bottom: 1px solid #ddd;
     border-radius: 0;
-    padding: 0.5rem 0;
+    padding: 0.25rem 0;
     break-inside: avoid;
+  }
+
+  /* Translation rows set their spacing inline for the screen; pack them closer on paper. */
+  .translation-line {
+    margin-bottom: 0.25rem !important;
+  }
+
+  .translation-line p {
+    margin-bottom: 0.1rem !important;
   }
 
   h1,
