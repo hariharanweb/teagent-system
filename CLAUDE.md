@@ -114,6 +114,11 @@ and a `LambdaNodeFn` + route in `packages/infra/src/stacks/api-stack.ts`. `local
 shim that fakes the API Gateway v2 event shape and the JWT authorizer's `requestContext`; it is not
 used in production, so it silently drifts if you skip it.
 
+**Endpoints that can run past 30s** (`extract`, `translate`, `narrate`) are served by Lambda Function
+URLs, not the HTTP API, because API Gateway can't wait longer (`docs/adr/0002-*`). They wrap the handler
+in `withFunctionUrlAuth` (in-function JWT check), get `fn.addFunctionUrl(...)` and a `<Name>Url` output
+in `api-stack.ts`, a `VITE_<NAME>_URL` line in `cd.yml`, and an entry in `resolveUrl` (`api/client.ts`).
+
 ### Local AWS emulation
 
 `profilesRepo.ts` and `s3Client.ts` need no special-casing — setting `DYNAMODB_ENDPOINT` /
