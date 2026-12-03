@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { MAX_PAGES_PER_CHAPTER, flattenChapterGlossary } from '@teagent/shared';
+import { MAX_PAGES_PER_CHAPTER, flattenChapterGlossary, pagesNeedingGlossary } from '@teagent/shared';
 import { useChapterStore } from '../state/chapterStore';
 import { TranslationLine } from '../components/TranslationLine';
 import { FileDropzone } from '../components/FileDropzone';
@@ -11,7 +11,7 @@ import { useNarrationPlayer } from '../hooks/useNarrationPlayer';
 import { assembleNarration } from '../lib/narration/assemble';
 import { useNarrationStore } from '../state/narrationStore';
 import { ChatPanel } from './ChatPanel';
-import { Glossary } from './Glossary';
+import { GlossaryTab } from './Glossary';
 
 // react-markdown/remark-gfm are only needed for this one tab — lazy-load so they don't bloat the
 // initial bundle every screen pays for.
@@ -57,7 +57,8 @@ export function ChapterViewer() {
 
   if (!chapter) return <Navigate to="/upload" replace />;
 
-  const glossary = flattenChapterGlossary(chapter);
+  // The count is only known once every page's on-demand glossary has been generated.
+  const glossaryCount = pagesNeedingGlossary(chapter).length === 0 ? flattenChapterGlossary(chapter).length : null;
   const pageWarnings = chapter.pages.flatMap((p) => p.warnings);
   const atPageLimit = chapter.pages.length >= MAX_PAGES_PER_CHAPTER;
 
@@ -120,7 +121,7 @@ export function ChapterViewer() {
           onClick={() => setTab('glossary')}
           style={{ fontWeight: tab === 'glossary' ? 700 : 400 }}
         >
-          Glossary ({glossary.length})
+          Glossary{glossaryCount === null ? '' : ` (${glossaryCount})`}
         </button>
         <button
           type="button"
@@ -184,7 +185,7 @@ export function ChapterViewer() {
           </div>
         </div>
       )}
-      {tab === 'glossary' && <Glossary entries={glossary} language={chapter.language} />}
+      {tab === 'glossary' && <GlossaryTab />}
       {tab === 'lessonPlan' && (
         <Suspense fallback={<p style={{ color: 'var(--color-text-muted)' }}>Loading…</p>}>
           <LessonPlan />

@@ -4,6 +4,7 @@ import {
   CHAPTER_FILE_FORMAT_VERSION,
   flattenChapterGlossary,
   flattenChapterTranslation,
+  pagesNeedingGlossary,
   type ChapterFile,
 } from './chapter.schema.js';
 
@@ -97,5 +98,33 @@ describe('flattenChapterGlossary', () => {
     const glossary = flattenChapterGlossary(chapter);
     expect(glossary).toHaveLength(1);
     expect(glossary[0]?.word).toBe('ಪುಟ');
+  });
+});
+
+describe('on-demand glossary', () => {
+  const chapter = (pages: unknown[]): ChapterFile =>
+    chapterFileSchema.parse({
+      formatVersion: CHAPTER_FILE_FORMAT_VERSION,
+      language: 'kan',
+      chapterTitle: 'Chapter 1',
+      pages,
+      createdAt: new Date('2026-01-01').toISOString(),
+    });
+  const withGlossary = page('11111111-1111-1111-1111-111111111111', 'ನಮಸ್ಕಾರ', 'ನಮಸ್ಕಾರ');
+  const withoutGlossary = { ...page('22222222-2222-2222-2222-222222222222', 'ಶುಭ ದಿನ', 'ಶುಭ'), glossary: undefined };
+
+  it('still loads files saved when every page carried a glossary, and accepts pages without one', () => {
+    const file = chapter([withGlossary, withoutGlossary]);
+
+    expect(file.pages[0]?.glossary).toHaveLength(1);
+    expect(file.pages[1]?.glossary).toBeUndefined();
+  });
+
+  it('lists only pages that still need a glossary, and flattens the rest', () => {
+    const noTranslation = { ...withoutGlossary, pageId: '33333333-3333-3333-3333-333333333333', translation: [] };
+    const file = chapter([withGlossary, withoutGlossary, noTranslation]);
+
+    expect(pagesNeedingGlossary(file).map((p) => p.pageId)).toEqual(['22222222-2222-2222-2222-222222222222']);
+    expect(flattenChapterGlossary(file).map((e) => e.word)).toEqual(['ನಮಸ್ಕಾರ']);
   });
 });

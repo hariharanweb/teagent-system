@@ -6,7 +6,7 @@ export function extractChapter(request: ExtractRequest): Promise<ExtractResponse
   return apiRequest<ExtractResponse>('/chapters/extract', { method: 'POST', body: request });
 }
 
-/** Step 2: transcript → translation lines + glossary. */
+/** Step 2: transcript → translation lines. The glossary is fetched on demand (glossaryApi). */
 export function translateChapter(request: TranslateRequest): Promise<TranslateResponse> {
   return apiRequest<TranslateResponse>('/chapters/translate', { method: 'POST', body: request });
 }

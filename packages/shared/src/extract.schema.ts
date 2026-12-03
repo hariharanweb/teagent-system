@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { LANGUAGE_CODES } from './languages.js';
 import { anyTranslationLineSchema } from './translationLine.schema.js';
-import { glossaryEntrySchema } from './glossary.schema.js';
 
 /** A page is capped in size at extraction time — see plan risk #1 (chat token budget). */
 export const MAX_TRANSLATION_LINES_PER_PAGE = 80;
@@ -54,7 +53,6 @@ export type TranslateRequest = z.infer<typeof translateRequestSchema>;
 export const translateResponseSchema = z.object({
   language: z.enum(LANGUAGE_CODES),
   translation: z.array(anyTranslationLineSchema),
-  glossary: z.array(glossaryEntrySchema),
   warnings: z.array(z.string()),
   createdAt: z.string().datetime(),
 });

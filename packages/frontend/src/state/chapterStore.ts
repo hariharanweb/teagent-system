@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { MAX_PAGES_PER_CHAPTER, type ChapterFile, type ChapterPage, type ChatMessage } from '@teagent/shared';
+import {
+  MAX_PAGES_PER_CHAPTER,
+  type ChapterFile,
+  type ChapterPage,
+  type ChatMessage,
+  type GlossaryEntry,
+} from '@teagent/shared';
 import { useNarrationStore } from './narrationStore';
 
 interface ChapterState {
@@ -12,6 +18,8 @@ interface ChapterState {
   /** Adds more pages to the currently loaded chapter (chat history is kept, unlike setChapter). */
   appendPages: (pages: ChapterPage[]) => void;
   setLessonPlan: (lessonPlan: string) => void;
+  /** Stores one page's on-demand glossary (see GlossaryTab). */
+  setPageGlossary: (pageId: string, glossary: GlossaryEntry[]) => void;
 }
 
 // In-memory + sessionStorage mirror only, so a refresh mid-session doesn't lose an unsaved
@@ -41,6 +49,17 @@ export const useChapterStore = create<ChapterState>()(
         }),
       setLessonPlan: (lessonPlan) =>
         set((state) => (state.chapter ? { chapter: { ...state.chapter, lessonPlan } } : state)),
+      setPageGlossary: (pageId, glossary) =>
+        set((state) =>
+          state.chapter
+            ? {
+                chapter: {
+                  ...state.chapter,
+                  pages: state.chapter.pages.map((page) => (page.pageId === pageId ? { ...page, glossary } : page)),
+                },
+              }
+            : state,
+        ),
     }),
     {
       name: 'teagent-chapter',

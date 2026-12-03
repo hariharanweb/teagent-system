@@ -12,7 +12,11 @@ export const MAX_PAGES_PER_CHAPTER = 15;
 export const chapterPageSchema = z.object({
   pageId: z.string().uuid(),
   translation: z.array(anyTranslationLineSchema),
-  glossary: z.array(glossaryEntrySchema),
+  /**
+   * Generated on demand when the Glossary tab is first opened; undefined until then. Optional (not
+   * a format bump) so files saved when every page carried a glossary still load.
+   */
+  glossary: z.array(glossaryEntrySchema).optional(),
   warnings: z.array(z.string()).default([]),
   createdAt: z.string().datetime(),
 });
@@ -57,10 +61,15 @@ export function flattenChapterTranslation(chapter: ChapterFile) {
 export function flattenChapterGlossary(chapter: ChapterFile): GlossaryEntry[] {
   const seen = new Map<string, GlossaryEntry>();
   for (const page of chapter.pages) {
-    for (const entry of page.glossary) {
+    for (const entry of page.glossary ?? []) {
       const key = `${entry.language}:${entry.word}`;
       if (!seen.has(key)) seen.set(key, entry);
     }
   }
   return [...seen.values()];
+}
+
+/** Pages whose on-demand glossary hasn't been generated yet; a page with no translation has nothing to read. */
+export function pagesNeedingGlossary(chapter: ChapterFile): ChapterPage[] {
+  return chapter.pages.filter((page) => page.glossary === undefined && page.translation.length > 0);
 }

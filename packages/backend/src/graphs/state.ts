@@ -17,7 +17,6 @@ export const TranslateState = Annotation.Root({
   language: Annotation<LanguageCode>,
   transcript: Annotation<PageTranscript>,
   translationLines: Annotation<AnyTranslationLine[]>({ reducer: (_, b) => b, default: () => [] }),
-  glossary: Annotation<GlossaryEntry[]>({ reducer: (_, b) => b, default: () => [] }),
   translationAttempts: Annotation<number>({ reducer: (_, b) => b, default: () => 0 }),
   /** Why the last attempt was rejected — fed back to the model as a repair prompt. */
   lastProblem: Annotation<string | null>({ reducer: (_, b) => b, default: () => null }),
