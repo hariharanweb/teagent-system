@@ -2,8 +2,7 @@ import { extractRequestSchema, type ExtractResponse } from '@teagent/shared';
 import { extractChapterGraph } from '../../graphs/extractChapterGraph.js';
 import { UnauthorizedError, ValidationError } from '../../lib/errors.js';
 import { okResponse } from '../../lib/httpResponse.js';
-import { withErrorHandling } from '../../lib/handlerWrapper.js';
-import { withFunctionUrlAuth } from '../../lib/withFunctionUrlAuth.js';
+import { functionUrlHandler } from '../../lib/withFunctionUrlAuth.js';
 import { getAuthContext, type AuthenticatedEvent } from '../../lib/authContext.js';
 import { incrementAndCheckDailyUsage } from '../../db/profilesRepo.js';
 import { RateLimitedError } from '../../lib/errors.js';
@@ -35,4 +34,4 @@ async function extractHandler(event: AuthenticatedEvent) {
 }
 
 // Served by a Lambda Function URL (no 30s API Gateway cap), so it checks the JWT itself.
-export const handler = withErrorHandling(withFunctionUrlAuth(extractHandler));
+export const handler = functionUrlHandler(extractHandler);

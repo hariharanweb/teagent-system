@@ -4,18 +4,17 @@ import type { APIGatewayProxyEventV2 } from 'aws-lambda';
 vi.mock('../auth/ssm.js', () => ({ getJwtSigningSecret: async () => 'test-secret-at-least-32-bytes-long!!' }));
 
 const { signJwt } = await import('../auth/jwt.js');
-const { withErrorHandling } = await import('./handlerWrapper.js');
-const { withFunctionUrlAuth } = await import('./withFunctionUrlAuth.js');
+const { functionUrlHandler } = await import('./withFunctionUrlAuth.js');
 const { getAuthContext } = await import('./authContext.js');
 const { okResponse } = await import('./httpResponse.js');
 
-const handler = withErrorHandling(withFunctionUrlAuth(async (event) => okResponse(getAuthContext(event))));
+const handler = functionUrlHandler(async (event) => okResponse(getAuthContext(event)));
 
 function event(headers: Record<string, string>, requestContext: unknown = {}): APIGatewayProxyEventV2 {
   return { headers, body: '{}', requestContext } as unknown as APIGatewayProxyEventV2;
 }
 
-describe('withFunctionUrlAuth', () => {
+describe('functionUrlHandler', () => {
   it('passes the verified token claims to the handler as the authorizer context', async () => {
     const token = await signJwt({ profileId: 'p1', familyId: 'f1', role: 'kid' });
 
@@ -37,5 +36,14 @@ describe('withFunctionUrlAuth', () => {
     const spoofed = { authorizer: { lambda: { profileId: 'p9', familyId: 'f9', role: 'parent' } } };
 
     expect((await handler(event({}, spoofed))).statusCode).toBe(401);
+  });
+
+  it('returns no CORS headers of its own, so the Function URL adds the only Access-Control-Allow-Origin', async () => {
+    const token = await signJwt({ profileId: 'p1', familyId: 'f1', role: 'kid' });
+
+    for (const res of [await handler(event({ authorization: `Bearer ${token}` })), await handler(event({}))]) {
+      expect(Object.keys(res.headers ?? {}).filter((h) => /^access-control-/i.test(h))).toEqual([]);
+      expect(res.headers?.['Content-Type']).toBe('application/json');
+    }
   });
 });
