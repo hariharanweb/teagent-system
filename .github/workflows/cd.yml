@@ -43,9 +43,15 @@ jobs:
       - name: Extract API URL and write frontend env
         working-directory: packages/infra
         run: |
-          API_URL=$(node -p "require('./cdk-outputs.json')['Teagent-${{ env.APP_ENV }}-Api'].ApiUrl")
-          echo "VITE_API_BASE_URL=$API_URL" > ../frontend/.env.production
-          echo "Resolved API URL: $API_URL"
+          out() { node -p "require('./cdk-outputs.json')['Teagent-${{ env.APP_ENV }}-Api'].$1"; }
+          {
+            echo "VITE_API_BASE_URL=$(out ApiUrl)"
+            # Slow endpoints bypass API Gateway's 30s cap via Lambda Function URLs.
+            echo "VITE_EXTRACT_URL=$(out ExtractUrl)"
+            echo "VITE_TRANSLATE_URL=$(out TranslateUrl)"
+            echo "VITE_NARRATE_URL=$(out NarrateUrl)"
+          } > ../frontend/.env.production
+          cat ../frontend/.env.production
 
       - name: Build frontend
         run: npm run build -w @teagent/frontend

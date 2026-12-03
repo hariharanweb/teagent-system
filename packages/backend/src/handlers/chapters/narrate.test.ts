@@ -6,12 +6,17 @@ const usageMock = vi.fn();
 
 vi.mock('../../llm/tts.js', () => ({ synthesizeLines: synthesizeLinesMock }));
 vi.mock('../../db/profilesRepo.js', () => ({ incrementAndCheckDailyUsage: usageMock }));
+vi.mock('../../auth/authenticate.js', () => ({
+  authenticate: async (header?: string) =>
+    header === 'Bearer valid' ? { profileId: 'p1', familyId: 'f1', role: 'kid' } : undefined,
+}));
 
 const { handler } = await import('./narrate.js');
 
 function event(body: unknown): AuthenticatedEvent {
   return {
     body: JSON.stringify(body),
+    headers: { authorization: 'Bearer valid' },
     requestContext: { authorizer: { lambda: { profileId: 'p1', familyId: 'f1', role: 'kid' } } },
   } as unknown as AuthenticatedEvent;
 }
