@@ -1,6 +1,7 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -118,7 +119,7 @@ export class ApiStack extends Stack {
         DAILY_EXTRACT_CAP: String(envConfig.dailyExtractCap),
       },
       memoryMb: 1024,
-      timeoutSeconds: 29, // medium-effort transcription; HTTP API's integration ceiling is 30s
+      timeoutSeconds: 120, // dense pages take ~35s; served via Function URL, so no 30s API Gateway cap
     });
     this.uploadsBucket.grantRead(extractFn);
     profilesTable.grantReadWriteData(extractFn); // usage counter
@@ -174,7 +175,7 @@ export class ApiStack extends Stack {
         DAILY_TRANSLATE_CAP: String(envConfig.dailyExtractCap),
       },
       memoryMb: 512,
-      timeoutSeconds: 28,
+      timeoutSeconds: 90, // Function URL; room for a slow reasoning model plus the repair retry
     });
     profilesTable.grantReadWriteData(translateFn); // usage counter only
     translateFn.addToRolePolicy(
@@ -192,7 +193,7 @@ export class ApiStack extends Stack {
         DAILY_NARRATION_CAP: String(envConfig.dailyNarrationCap),
       },
       memoryMb: 512,
-      timeoutSeconds: 28, // one page of per-line TTS calls; stays under HTTP API's 30s ceiling
+      timeoutSeconds: 90, // one page of per-line TTS calls; Function URL, so no 30s cap
     });
     profilesTable.grantReadWriteData(narrateFn); // usage counter only — audio is never stored
     narrateFn.addToRolePolicy(
@@ -263,6 +264,27 @@ export class ApiStack extends Stack {
       integration: new HttpLambdaIntegration('NarrateIntegration', narrateFn),
       authorizer,
     });
+
+    // --- Function URLs for the slow endpoints: API Gateway HTTP APIs cut integrations at 30s,
+    // which dense pages exceed. No authorizer here — each handler verifies the JWT itself
+    // (withFunctionUrlAuth); the daily usage caps still bound OpenAI spend. The matching HTTP
+    // API routes above stay for one release so already-open browser tabs keep working. ---
+    const functionUrlCors: lambda.FunctionUrlCorsOptions = {
+      allowedOrigins: [frontendOrigin, 'http://localhost:5173'],
+      allowedMethods: [lambda.HttpMethod.POST],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    };
+    const slowFns = { Extract: extractFn, Translate: translateFn, Narrate: narrateFn };
+    for (const [name, fn] of Object.entries(slowFns)) {
+      fn.addToRolePolicy(
+        new iam.PolicyStatement({
+          actions: ['ssm:GetParameter'],
+          resources: [ssmParamArn('jwt-signing-secret')],
+        }),
+      );
+      const url = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE, cors: functionUrlCors });
+      new CfnOutput(this, `${name}Url`, { value: url.url });
+    }
 
     new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint });
   }
